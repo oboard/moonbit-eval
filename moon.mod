@@ -1,13 +1,13 @@
 name = "oboard/eval"
 
-version = "0.10.14"
+version = "1.0.0"
 
 import {
-  "moonbitlang/parser@0.4.0",
-  "moonbitlang/lexer@0.4.0",
-  "moonbitlang/moon_config@0.4.0",
-  "moonbitlang/x@0.5.5",
-  "moonbitlang/async@0.22.4",
+  "moonbitlang/parser@0.4.10",
+  "moonbitlang/lexer@0.4.5",
+  "moonbitlang/moon_config@0.4.6",
+  "moonbitlang/x@0.5.10",
+  "moonbitlang/async@0.22.11",
 }
 
 readme = "README.md"

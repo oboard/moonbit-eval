@@ -141,7 +141,7 @@ fn repair_top_expr_holes(
         repair_top_expr_hole(item, code),
         repair_top_expr_holes(tail, code),
       )
-    Empty => @list.new()
+    Empty => List([])
   }
 }
 

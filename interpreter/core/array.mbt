@@ -178,9 +178,9 @@ fn array_runtime_byte_view_to_value(view : ArrayView[Byte]) -> RuntimeValue {
 ///|
 fn array_byte_view_extract_bit(
   bs : ArrayView[Byte],
-  offset : Int,
-  _len : Int,
-) -> UInt {
+  offset : Int32,
+  _len : Int32,
+) -> UInt32 {
   let byte_index = offset >> 3
   let bit_shift = 7 - (offset & 7)
   let byte_val = bs.unsafe_get(byte_index).to_uint()
@@ -190,9 +190,9 @@ fn array_byte_view_extract_bit(
 ///|
 fn array_byte_view_extract_byte(
   bs : ArrayView[Byte],
-  offset : Int,
-  len : Int,
-) -> UInt {
+  offset : Int32,
+  len : Int32,
+) -> UInt32 {
   let byte_index = offset >> 3
   if (offset & 7) == 0 {
     let byte = bs.unsafe_get(byte_index)
@@ -216,9 +216,9 @@ fn array_byte_view_extract_byte(
 ///|
 fn array_byte_view_extract_uint_le(
   bs : ArrayView[Byte],
-  offset : Int,
-  len : Int,
-) -> UInt {
+  offset : Int32,
+  len : Int32,
+) -> UInt32 {
   let bytes_needed = (len + 7) / 8
   let b0 = array_byte_view_extract_byte(bs, offset, 8)
   match bytes_needed {
@@ -244,9 +244,9 @@ fn array_byte_view_extract_uint_le(
 ///|
 fn array_byte_view_extract_uint_be(
   bs : ArrayView[Byte],
-  offset : Int,
-  len : Int,
-) -> UInt {
+  offset : Int32,
+  len : Int32,
+) -> UInt32 {
   let bytes_needed = (len + 7) / 8
   let b0 = array_byte_view_extract_byte(bs, offset, 8)
   match bytes_needed {
@@ -278,8 +278,8 @@ fn array_byte_view_extract_uint_be(
 ///|
 fn array_byte_view_extract_uint64_le(
   bs : ArrayView[Byte],
-  offset : Int,
-  len : Int,
+  offset : Int32,
+  len : Int32,
 ) -> UInt64 {
   let bytes_needed = (len + 7) / 8
   let b0 = array_byte_view_extract_byte(bs, offset, 8).to_uint64()
@@ -329,8 +329,8 @@ fn array_byte_view_extract_uint64_le(
 ///|
 fn array_byte_view_extract_uint64_be(
   bs : ArrayView[Byte],
-  offset : Int,
-  len : Int,
+  offset : Int32,
+  len : Int32,
 ) -> UInt64 {
   let bytes_needed = (len + 7) / 8
   let b0 = array_byte_view_extract_byte(bs, offset, 8).to_uint64()
@@ -397,8 +397,8 @@ fn array_byte_view_extract_uint64_be(
 ///|
 fn array_byte_view_extract_bytesview(
   bs : ArrayView[Byte],
-  offset : Int,
-  len : Int,
+  offset : Int32,
+  len : Int32,
 ) -> ArrayView[Byte] {
   let start = offset >> 3
   let end = start + (len >> 3)
@@ -785,15 +785,16 @@ let array_iter2_fn : RuntimeFunction = ctx => {
     [{ val: Array(arr), .. }] => {
       let len = arr.length()
       let mut index = 0
-      let iterator = Iter2::new(fn() {
-        guard index < len else { None }
-        let key = Int(index, raw=None)
-        let value = arr[index]
-        index += 1
-        Some((key, value))
-      })
-      let iter2_impl = iterator.iter2()
-      Iter2(iter2_impl)
+      let iterator = Iter2(
+        Iter(fn() {
+          guard index < len else { None }
+          let key = Int(index, raw=None)
+          let value = arr[index]
+          index += 1
+          Some((key, value))
+        }),
+      )
+      iterator
     }
     _ => Unit
   }
@@ -1068,16 +1069,22 @@ let array_split_at_fn : RuntimeFunction = ctx => {
 let array_split_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: Array(arr), .. }, { val: Fn(pred), .. }] => {
-      let chunks = arr.split(fn(v) {
+      let chunks : Array[Array[RuntimeValue]] = []
+      let mut chunk : Array[RuntimeValue] = []
+      for v in arr {
         match
           (try! ctx.context.call(pred.val, ctx.pkg, [
             { val: v, kind: Positional, },
           ])) {
-          Bool(b) => b
-          _ => false
+          Bool(true) => {
+            chunks.push(chunk)
+            chunk = []
+          }
+          _ => chunk.push(v)
         }
-      })
-      Array(chunks.map(chunk => Array(chunk)))
+      }
+      chunks.push(chunk)
+      Array(chunks.map(fn(current) { Array(current) }))
     }
     _ => Unit
   }
@@ -1087,7 +1094,7 @@ let array_split_fn : RuntimeFunction = ctx => {
 let array_starts_with_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: Array(arr), .. }, { val: Array(prefix), .. }] =>
-      Bool(arr.starts_with(prefix))
+      Bool(arr.has_prefix(prefix))
     _ => Bool(false)
   }
 }
@@ -1096,7 +1103,7 @@ let array_starts_with_fn : RuntimeFunction = ctx => {
 let array_ends_with_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: Array(arr), .. }, { val: Array(suffix), .. }] =>
-      Bool(arr.ends_with(suffix))
+      Bool(arr.has_suffix(suffix))
     _ => Bool(false)
   }
 }
@@ -1398,7 +1405,7 @@ let array_unzip_fn : RuntimeFunction = ctx => {
 let array_zip_to_iter2_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: Array(arr), .. }, { val: Array(other), .. }] =>
-      Iter2(arr.zip_to_iter2(other))
+      Iter2(arr.zip_iter2(other))
     _ => Unit
   }
 }

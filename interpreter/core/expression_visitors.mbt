@@ -186,7 +186,7 @@ fn ClosureInterpreter::visit_iterable_expr(
   match self.visit(expr) {
     Iter(iter) => iter
     value =>
-      match self.method_call(value, "iter", @list.new()) {
+      match self.method_call(value, "iter", List([])) {
         Iter(iter) => iter
         _ => self.error("iter method not found")
       }
@@ -219,14 +219,17 @@ fn ClosureInterpreter::list_comprehension_guard_allows(
 ///|
 fn ClosureInterpreter::bind_for_each_value(
   self : ClosureInterpreter,
-  binders : @list.List[@syntax.Binder?],
+  binders : @list.List[@syntax.Pattern],
   value : RuntimeValue,
 ) -> Unit {
   let binder_count = binders.length()
   match binders {
-    More(Some(binder), tail=Empty) =>
+    More(@syntax.Pattern::Var(binder), tail=Empty) =>
       self.current_pkg.env.set(binder.name, value)
-    More(Some(binder1), tail=More(Some(binder2), tail=Empty)) =>
+    More(
+      @syntax.Pattern::Var(binder1),
+      tail=More(@syntax.Pattern::Var(binder2), tail=Empty),
+    ) =>
       match value {
         Tuple([first, second]) => {
           self.current_pkg.env.set(binder1.name, first)
@@ -252,7 +255,7 @@ fn ClosureInterpreter::init_loop_bindings(
 ///|
 fn ClosureInterpreter::visit_for_each_comprehension_as_array(
   self : ClosureInterpreter,
-  binders : @list.List[@syntax.Binder?],
+  binders : @list.List[@syntax.Pattern],
   expr : @syntax.Expr,
   init : @list.List[(@syntax.Binder, @syntax.Expr)],
   continue_block : @list.List[(@syntax.Binder, @syntax.Expr)],
@@ -286,7 +289,7 @@ fn ClosureInterpreter::visit_for_each_comprehension_as_array(
 ///|
 fn ClosureInterpreter::visit_for_each_comprehension_as_iter(
   self : ClosureInterpreter,
-  binders : @list.List[@syntax.Binder?],
+  binders : @list.List[@syntax.Pattern],
   expr : @syntax.Expr,
   init : @list.List[(@syntax.Binder, @syntax.Expr)],
   continue_block : @list.List[(@syntax.Binder, @syntax.Expr)],
@@ -303,7 +306,7 @@ fn ClosureInterpreter::visit_for_each_comprehension_as_iter(
   self.init_loop_bindings(init)
   self.current_pkg.env = parent_env
   Iter(
-    Iter::new(fn() -> RuntimeValue? {
+    Iter(fn() -> RuntimeValue? {
       let previous_env = self.current_pkg.env
       self.current_pkg.env = loop_env
       defer {
@@ -382,7 +385,7 @@ fn ClosureInterpreter::visit_for_comprehension_as_iter(
   self.init_for_loop_scope(binders)
   self.current_pkg.env = parent_env
   Iter(
-    Iter::new(fn() -> RuntimeValue? {
+    Iter(fn() -> RuntimeValue? {
       let previous_env = self.current_pkg.env
       self.current_pkg.env = loop_env
       defer {
@@ -426,14 +429,14 @@ fn ClosureInterpreter::visit_list_comprehension(
   expected_type : String?,
 ) -> RuntimeValue raise ControlFlow {
   match kind {
-    Foreach(binders~, expr~, init~, continue_block~) =>
+    Foreach(patterns~, expr~, init~, continue_block~) =>
       if is_iter_expected_type(expected_type) {
         self.visit_for_each_comprehension_as_iter(
-          binders, expr, init, continue_block, guard_, body,
+          patterns, expr, init, continue_block, guard_, body,
         )
       } else {
         self.visit_for_each_comprehension_as_array(
-          binders, expr, init, continue_block, guard_, body,
+          patterns, expr, init, continue_block, guard_, body,
         )
       }
     For(binders~, condition~, continue_block~, ..) =>
@@ -452,7 +455,7 @@ fn ClosureInterpreter::visit_list_comprehension(
 ///|
 fn ClosureInterpreter::visit_for_each_as_array(
   self : ClosureInterpreter,
-  binders : @list.List[@syntax.Binder?],
+  binders : @list.List[@syntax.Pattern],
   expr : @syntax.Expr,
   body : @syntax.Expr,
 ) -> RuntimeValue raise ControlFlow {
@@ -473,13 +476,13 @@ fn ClosureInterpreter::visit_for_each_as_array(
 ///|
 fn ClosureInterpreter::visit_for_each_as_iter(
   self : ClosureInterpreter,
-  binders : @list.List[@syntax.Binder?],
+  binders : @list.List[@syntax.Pattern],
   expr : @syntax.Expr,
   body : @syntax.Expr,
 ) -> RuntimeValue raise ControlFlow {
   let source_iter = self.syntax_iterable_to_iter(expr)
   Iter(
-    Iter::new(fn() -> RuntimeValue? {
+    Iter(fn() -> RuntimeValue? {
       while source_iter.next() is Some(value) {
         self.push_scope(ControlFlow("list comprehension"))
         self.bind_for_each_value(binders, value)
@@ -571,7 +574,7 @@ fn ClosureInterpreter::visit_for_as_iter(
   self.init_for_loop_scope(binders)
   self.current_pkg.env = parent_env
   Iter(
-    Iter::new(fn() -> RuntimeValue? {
+    Iter(fn() -> RuntimeValue? {
       let previous_env = self.current_pkg.env
       self.current_pkg.env = loop_env
       defer {
@@ -607,11 +610,11 @@ fn ClosureInterpreter::visit_array(
   expected_type : String?,
 ) -> RuntimeValue raise ControlFlow {
   match exprs {
-    More(ForEach(binders~, expr~, body~, ..), tail=Empty) =>
+    More(ForEach(patterns~, expr~, body~, ..), tail=Empty) =>
       if is_iter_expected_type(expected_type) {
-        return self.visit_for_each_as_iter(binders, expr, body)
+        return self.visit_for_each_as_iter(patterns, expr, body)
       } else {
-        return self.visit_for_each_as_array(binders, expr, body)
+        return self.visit_for_each_as_array(patterns, expr, body)
       }
     More(For(binders~, condition~, continue_block~, body~, ..), tail=Empty) =>
       if is_iter_expected_type(expected_type) {
@@ -774,13 +777,20 @@ fn ClosureInterpreter::visit_apply(
       }
       // 处理静态方法调用，如 Bool::default()
       Method(type_name~, method_name~, ..) =>
-        self.with_ident(type_name.name, (pkg, name) => {
-          self.execute_static_method_call(
-            pkg.find_static_type(name),
-            method_name.name,
-            args,
-          )
-        })
+        if type_name.name is @syntax.LongIdent::Dot(pkg~, ..) &&
+          (pkg == "http" || pkg == "moonbitlang/async/http") &&
+          self.current_pkg.deps.get(pkg) is None &&
+          self.main_pkg.deps.get(pkg) is None {
+          raise Error("package \{pkg} is not imported")
+        } else {
+          self.with_ident(type_name.name, (pkg, name) => {
+            self.execute_static_method_call(
+              pkg.find_static_type(name),
+              method_name.name,
+              args,
+            )
+          })
+        }
       // 处理其他表达式作为函数的情况，如 a[1](10)
       _ => {
         let func_value = self.visit(func)

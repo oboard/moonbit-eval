@@ -455,7 +455,7 @@ let int_until_fn : RuntimeFunction = ctx => {
         let mut current = start
         let mut done = false
         Iter(
-          Iter::new(fn() {
+          Iter(fn() {
             guard !done else { None }
             guard (step > 0 && current < end) ||
               (step < 0 && current > end) ||

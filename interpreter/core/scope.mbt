@@ -1,9 +1,10 @@
 ///|
+#derive(Debug)
 pub enum RuntimeLocation {
   FunctionCall(String)
   ControlFlow(String)
   LetMut(String)
-} derive(Debug)
+}
 
 ///|
 pub extend RuntimeLocation with Debug::{to_repr}

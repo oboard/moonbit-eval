@@ -10,8 +10,8 @@ pub fn control_error(msg : String) -> ControlFlow {
 }
 
 ///|
-fn fromCharCode(hex : StringView, base : Int) -> Char {
-  (try! @string.parse_int(hex, base~)).to_char().unwrap_or('?')
+fn fromCharCode(hex : StringView, base : Int32) -> Char {
+  (try! @string.parse_int(hex, radix=base)).to_char().unwrap_or('?')
 }
 
 ///|

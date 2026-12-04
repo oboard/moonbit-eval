@@ -19,8 +19,8 @@ pub(all) enum RuntimeValue {
   // 基本值类型
   Unit
   Bool(Bool)
-  Int(Int, raw~ : String?)
-  UInt(UInt)
+  Int(Int32, raw~ : String?)
+  UInt(UInt32)
   UInt16(UInt16)
   Int64(Int64)
   UInt64(UInt64)
@@ -157,7 +157,7 @@ pub impl Add for RuntimeValue with fn add(
 }
 
 ///|
-pub impl Hash for RuntimeValue with fn hash(self : RuntimeValue) -> Int {
+pub impl Hash for RuntimeValue with fn hash(self : RuntimeValue) -> Int32 {
   match self {
     Unit => 0
     Bool(b) => b.hash()
@@ -187,35 +187,37 @@ pub extend RuntimeValue with ToJson::{to_json}
 /// 为 RuntimeValue 实现自定义的 ToJson trait
 pub impl ToJson for RuntimeValue with fn to_json(self : RuntimeValue) -> Json {
   match self {
-    Map(m) => m.to_json()
+    Map(m) => @json.ToJson::to_json(m)
     Unit => Json::null()
-    Bool(b) => b.to_json()
-    Int(i, ..) => i.to_json()
-    UInt(u) => u.to_json()
-    Int64(i) => i.to_json()
-    UInt16(u) => u.to_json()
-    UInt64(u) => u.to_json()
-    Float(f) => f.to_json()
-    Double(d) => d.to_json()
-    BigInt(b) => b.to_json()
-    Char(c) => c.to_json()
-    Byte(b) => b.to_json()
-    String(s) => s.to_json()
-    Bytes(b) => b.to_string().to_json()
-    StringView(sv) => sv.to_json()
-    StringBuilder(sb) => sb.to_string().to_json()
-    Tuple(t) => t.to_json()
-    Array(a) => a.to_json()
-    FixedArray(a) => a.to_json()
-    ArrayView(a) => a.to_json()
-    Object(s) => s.val.to_json()
+    Bool(b) => @json.ToJson::to_json(b)
+    Int(i, ..) => @json.ToJson::to_json(i)
+    UInt(u) => @json.ToJson::to_json(u)
+    Int64(i) => @json.ToJson::to_json(i)
+    UInt16(u) => @json.ToJson::to_json(u)
+    UInt64(u) => @json.ToJson::to_json(u)
+    Float(f) => @json.ToJson::to_json(f)
+    Double(d) => @json.ToJson::to_json(d)
+    BigInt(b) => Json::string(b.to_string())
+    Char(c) => @json.ToJson::to_json(c)
+    Byte(b) => @json.ToJson::to_json(b)
+    String(s) => @json.ToJson::to_json(s)
+    Bytes(b) => @json.ToJson::to_json(b.to_string())
+    StringView(sv) => @json.ToJson::to_json(sv)
+    StringBuilder(sb) => @json.ToJson::to_json(sb.to_string())
+    Tuple(t) => @json.ToJson::to_json(t)
+    Array(a) => @json.ToJson::to_json(a)
+    FixedArray(a) => @json.ToJson::to_json(a)
+    ArrayView(a) => @json.ToJson::to_json(a)
+    Object(s) => @json.ToJson::to_json(s.val)
     HashMap(m) => @json.to_json(m)
-    Fn(f) => ["function", f.ty.to_json()]
+    Fn(f) =>
+      Json::array([Json::string("function"), @json.ToJson::to_json(f.ty)])
     Constructor({ val: { name, fields, }, .. }) => {
       let args = fields.map(fn(field) { field.value })
-      [name, args.to_json()]
+      Json::array([Json::string(name), @json.ToJson::to_json(args)])
     }
-    Exception(msg) => ["exception", msg.to_json()]
+    Exception(msg) =>
+      Json::array([Json::string("exception"), Json::string(msg)])
     Iter(_) => ["iterator", Json::null()]
     Iter2(_) => ["iter2", Json::null()]
     UninitializedArray(_) => ["uninitialized_array", Json::null()]
@@ -301,16 +303,16 @@ fn parse_double(s : String) -> Double {
     if s.has_prefix("0x") || s.has_prefix("0X") {
       match s.split(".").to_array() {
         [int_part, frac_part] => {
-          let mut res = @string.parse_uint64(int_part, base=0).to_double()
+          let mut res = @string.parse_uint64(int_part, radix=0).to_double()
           let mut scale : Double = 1
           frac_part
           .to_array()
           .each(c => {
             let c = c.to_int()
             let d = match c {
-              '0'..='9' => c - '0'
-              'a'..='z' => c + (10 - 'a')
-              'A'..='Z' => c + (10 - 'A')
+              '0'..<='9' => c - '0'
+              'a'..<='z' => c + (10 - 'a')
+              'A'..<='Z' => c + (10 - 'A')
               _ => 0
             }
             scale /= 16
@@ -318,7 +320,7 @@ fn parse_double(s : String) -> Double {
           })
           res
         }
-        [int_part] => @string.parse_uint64(int_part, base=16).to_double()
+        [int_part] => @string.parse_uint64(int_part, radix=16).to_double()
         _ => 0
       }
     } else {
@@ -359,7 +361,13 @@ fn RuntimeValue::from_constant(c : @syntax.Constant) -> RuntimeValue {
       String(builder.to_string())
     }
     Regex(s) => String(s)
-    BigInt(bigint) => BigInt(@bigint.BigInt::from_string(bigint))
+    BytesRegex(s) => String(s)
+    BigInt(bigint) =>
+      BigInt(
+        @string.parse_bigint(bigint) catch {
+          _ => @bigint.BigInt::from_int(0)
+        },
+      )
     Bytes(s) => {
       let builder = @builtin.StringBuilder()
       manualUnescape(s.to_string_view(), builder)
@@ -411,15 +419,15 @@ pub fn RuntimeValue::overload_literal(
     (Double(d), "Float") => Float(Float::from_double(d))
 
     // JSON 类型重载 - 支持基本类型到 JSON 的转换
-    (Int(i, ..), "Json") => Json(i.to_json())
-    (Double(d), "Json") => Json(d.to_json())
-    (String(s), "Json") => Json(s.to_json())
-    (Bool(b), "Json") => Json(b.to_json())
+    (Int(i, ..), "Json") => Json(@json.ToJson::to_json(i))
+    (Double(d), "Json") => Json(@json.ToJson::to_json(d))
+    (String(s), "Json") => Json(@json.ToJson::to_json(s))
+    (Bool(b), "Json") => Json(@json.ToJson::to_json(b))
 
     // Map 到 Json 的转换 - 处理对象字面量
     (Map(m), "Json") =>
       // 和其他基本类型一样的方法：使用 to_json() 转换
-      Json(m.to_json())
+      Json(@json.ToJson::to_json(m))
 
     // Array 到 Json 的转换 - 处理数组字面量  
     (Array(arr), "Json") => {
@@ -642,7 +650,7 @@ fn runtime_array_to_string(values : Array[RuntimeValue]) -> String {
     .map(val => {
       match val {
         String(s) => "\"\{s}\""
-        _ => val.to_string()
+        _ => RuntimeValue::to_string(val)
       }
     })
     .join(", ")
@@ -786,7 +794,12 @@ pub fn type_to_string(ty : @syntax.Type) -> String {
     }
     Name(constr_id={ id: Ident(name~), .. }, tys~, ..) =>
       if tys.is_empty() {
-        name
+        match name {
+          "Int32" => "Int"
+          "UInt32" => "UInt"
+          "Float32" => "Float"
+          _ => name
+        }
       } else {
         // 泛型
         let type_strs = tys.map(fn(t) { type_to_string(t) })
@@ -818,49 +831,51 @@ pub fn RuntimeValue::iter2(self : RuntimeValue) -> RuntimeValue {
     Array(arr) => {
       let len = arr.length()
       let mut index = 0
-      let iterator = Iter2::new(fn() {
-        guard index < len else { None }
-        let key = Int(index, raw=None)
-        let value = arr[index]
-        index += 1
-        Some((key, value))
-      })
-      let iter_impl = iterator.iter2()
-      Iter2(iter_impl)
+      let iterator = Iter2(
+        Iter(fn() {
+          guard index < len else { None }
+          let key = Int(index, raw=None)
+          let value = arr[index]
+          index += 1
+          Some((key, value))
+        }),
+      )
+      iterator
     }
     String(str) => {
       let chars = str.to_array()
       let len = chars.length()
       let mut index = 0
-      let iterator = Iter2::new(fn() {
-        guard index < len else { None }
-        let key = Int(index, raw=None)
-        let value = Char(chars[index])
-        index += 1
-        Some((key, value))
-      })
-      let iter_impl = iterator.iter2()
-      Iter2(iter_impl)
+      let iterator = Iter2(
+        Iter(fn() {
+          guard index < len else { None }
+          let key = Int(index, raw=None)
+          let value = Char(chars[index])
+          index += 1
+          Some((key, value))
+        }),
+      )
+      iterator
     }
     StringBuilder(sb) => {
       let str = sb.to_string()
       let chars = str.to_array()
       let len = chars.length()
       let mut index = 0
-      let iterator = Iter2::new(fn() {
-        guard index < len else { None }
-        let key = Int(index, raw=None)
-        let value = Char(chars[index])
-        index += 1
-        Some((key, value))
-      })
-      let iter_impl = iterator.iter2()
-      Iter2(iter_impl)
+      let iterator = Iter2(
+        Iter(fn() {
+          guard index < len else { None }
+          let key = Int(index, raw=None)
+          let value = Char(chars[index])
+          index += 1
+          Some((key, value))
+        }),
+      )
+      iterator
     }
     _ => {
-      let iterator = Iter2::new(fn() { None })
-      let iter_impl = iterator.iter2()
-      Iter2(iter_impl)
+      let iterator = Iter2(Iter(fn() { None }))
+      iterator
     }
   }
 }

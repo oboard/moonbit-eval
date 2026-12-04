@@ -142,7 +142,7 @@ extern "js" fn sync_http_get(url : String) -> JsHttpResult =
   #| }
 
 ///|
-extern "js" fn JsHttpResult::code(self : JsHttpResult) -> Int =
+extern "js" fn JsHttpResult::code(self : JsHttpResult) -> Int32 =
   #| (result) => result.code
 
 ///|
@@ -163,7 +163,7 @@ fn last_fn_arg(
 }
 
 ///|
-fn string_pos_arg(ctx : @core.RuntimeFunctionContext, index : Int) -> String? {
+fn string_pos_arg(ctx : @core.RuntimeFunctionContext, index : Int32) -> String? {
   let mut pos = 0
   for arg in ctx.args {
     if arg.kind is Positional {
@@ -218,6 +218,12 @@ fn data_to_value(
 
 ///|
 let eval_async_http_get_fn : @core.RuntimeFunction = ctx => {
+  if ctx.context.current_pkg.deps.get("http") is None &&
+    ctx.context.main_pkg.deps.get("http") is None &&
+    ctx.context.current_pkg.deps.get("moonbitlang/async/http") is None &&
+    ctx.context.main_pkg.deps.get("moonbitlang/async/http") is None {
+    raise @core.control_error("package moonbitlang/async/http is not imported")
+  }
   match string_pos_arg(ctx, 0) {
     Some(url) => {
       let http_pkg = ctx.context.find_pkg("http")

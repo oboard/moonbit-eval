@@ -31,36 +31,20 @@ fn default_import_alias(path : String) -> String {
 }
 
 ///|
-fn parse_moon_config_import_item(ast : @moon_config.Ast) -> PackageImport? {
-  match ast {
-    Str(path, ..) => Some({ path, alias_: Some(default_import_alias(path)), })
-    Obj(fields, ..) => {
-      let mut path = None
-      let mut alias_ = None
-      for field in fields {
-        match field {
-          ("path", Str(value, ..)) => path = Some(value)
-          ("alias", Str(value, ..)) => alias_ = Some(value)
-          _ => ()
-        }
-      }
-      match path {
-        Some(path) =>
-          Some({
-            path,
-            alias_: Some(alias_.unwrap_or(default_import_alias(path))),
-          })
-        None => None
-      }
-    }
-    _ => None
+fn parse_moon_config_import_item(
+  item : @moon_config.ImportItem,
+) -> PackageImport {
+  let alias_name = item.alias_.map(fn(pair) { pair.0 })
+  {
+    path: item.path,
+    alias_: Some(alias_name.unwrap_or(default_import_alias(item.path))),
   }
 }
 
 ///|
 priv struct ImportSpan {
-  start : Int
-  end : Int
+  start : Int32
+  end : Int32
 }
 
 ///|
@@ -69,31 +53,47 @@ fn collect_imports_from_moon_config(
 ) -> (Array[PackageImport], Array[ImportSpan]) {
   let imports = []
   let spans = []
-  match ast {
-    Obj(fields, ..) =>
-      for field in fields {
-        match field {
-          ("import", Arr(content, loc~)) => {
-            for item in content {
-              if parse_moon_config_import_item(item) is Some(import_) {
-                imports.push(import_)
-              }
-            }
-            spans.push({ start: loc.start.cnum, end: loc.end.cnum, })
-          }
-          _ => ()
+  for statement in ast.0 {
+    match statement {
+      @moon_config.Statement::Import(items~, list_loc~, ..) => {
+        for item in items {
+          imports.push(parse_moon_config_import_item(item))
         }
+        spans.push({ start: list_loc.start.cnum, end: list_loc.end.cnum, })
       }
-    _ => ()
+      _ => ()
+    }
   }
   (imports, spans)
 }
 
 ///|
 fn remove_import_spans(source : String, spans : Array[ImportSpan]) -> String {
+  let _ = spans
+  let ranges : Array[ImportSpan] = []
+  let mut i = 0
+  while i < source.length() {
+    if starts_with_at(source, i, "import") {
+      let mut open_index = i
+      while open_index < source.length() &&
+            source_char(source, open_index) != '{' {
+        open_index += 1
+      }
+      if open_index < source.length() {
+        let close_index = find_matching_curly(source, open_index)
+        ranges.push({
+          start: i.clamp(min=0, max=source.length()),
+          end: (close_index + 1).clamp(min=i, max=source.length()),
+        })
+        i = close_index + 1
+        continue
+      }
+    }
+    i += 1
+  }
   let buf = @builtin.StringBuilder()
   let mut cursor = 0
-  for span in spans {
+  for span in ranges {
     let start = span.start.clamp(min=0, max=source.length())
     let end = span.end.clamp(min=start, max=source.length())
     if cursor < start {
@@ -113,13 +113,13 @@ fn remove_import_spans(source : String, spans : Array[ImportSpan]) -> String {
 
 ///|
 pub fn parse_package_imports(source : String) -> ImportParseResult {
-  let (ast, _diagnostics) = @moon_config.parse_moon_pkg(source)
-  let (imports, spans) = collect_imports_from_moon_config(ast)
+  let result = @moon_config.parse_moon_pkg(source)
+  let (imports, spans) = collect_imports_from_moon_config(result.ast)
   { code: remove_import_spans(source, spans), imports, }
 }
 
 ///|
-fn source_char(source : String, index : Int) -> Char {
+fn source_char(source : String, index : Int32) -> Char {
   source.get_char(index).unwrap_or('\u{0}')
 }
 
@@ -132,7 +132,7 @@ fn is_ascii_ident_char(ch : Char) -> Bool {
 }
 
 ///|
-fn starts_with_at(source : String, index : Int, needle : String) -> Bool {
+fn starts_with_at(source : String, index : Int32, needle : String) -> Bool {
   if index < 0 {
     return false
   }
@@ -149,7 +149,7 @@ fn starts_with_at(source : String, index : Int, needle : String) -> Bool {
 }
 
 ///|
-fn word_at(source : String, index : Int, word : String) -> Bool {
+fn word_at(source : String, index : Int32, word : String) -> Bool {
   if !starts_with_at(source, index, word) {
     return false
   }
@@ -168,7 +168,7 @@ fn word_at(source : String, index : Int, word : String) -> Bool {
 }
 
 ///|
-fn skip_ascii_space_at(source : String, index : Int) -> Int {
+fn skip_ascii_space_at(source : String, index : Int32) -> Int32 {
   let mut i = index
   while i < source.length() && is_ascii_space(source_char(source, i)) {
     i += 1
@@ -177,7 +177,7 @@ fn skip_ascii_space_at(source : String, index : Int) -> Int {
 }
 
 ///|
-fn skip_quoted_source(source : String, index : Int) -> Int {
+fn skip_quoted_source(source : String, index : Int32) -> Int32 {
   let quote = source_char(source, index)
   let mut i = index + 1
   let mut escaped = false
@@ -196,7 +196,7 @@ fn skip_quoted_source(source : String, index : Int) -> Int {
 }
 
 ///|
-fn skip_non_code_source(source : String, index : Int) -> Int {
+fn skip_non_code_source(source : String, index : Int32) -> Int32 {
   if index >= source.length() {
     return index
   }
@@ -222,7 +222,7 @@ fn skip_non_code_source(source : String, index : Int) -> Int {
 }
 
 ///|
-fn find_list_comprehension_body_brace(source : String, start : Int) -> Int {
+fn find_list_comprehension_body_brace(source : String, start : Int32) -> Int32 {
   let mut i = start
   let mut paren_depth = 0
   let mut square_depth = 0
@@ -255,7 +255,7 @@ fn find_list_comprehension_body_brace(source : String, start : Int) -> Int {
 }
 
 ///|
-fn find_matching_curly(source : String, open_index : Int) -> Int {
+fn find_matching_curly(source : String, open_index : Int32) -> Int32 {
   let mut i = open_index
   let mut depth = 0
   while i < source.length() {
@@ -322,7 +322,7 @@ fn normalize_list_comprehension_blocks(source : String) -> String {
 }
 
 ///|
-fn find_loop_body_brace(source : String, start : Int) -> Int {
+fn find_loop_body_brace(source : String, start : Int32) -> Int32 {
   let mut i = start
   let mut paren_depth = 0
   let mut square_depth = 0
@@ -395,7 +395,7 @@ fn normalize_loop_expressions(source : String) -> String {
 }
 
 ///|
-fn find_header_brace(source : String, start : Int) -> Int {
+fn find_header_brace(source : String, start : Int32) -> Int32 {
   let mut i = start
   while i < source.length() {
     let skipped = skip_non_code_source(source, i)
@@ -473,7 +473,7 @@ fn normalize_extenum_decls(source : String) -> String {
 }
 
 ///|
-fn scan_left_type_ref(source : String, index : Int) -> Int {
+fn scan_left_type_ref(source : String, index : Int32) -> Int32 {
   let mut i = index
   while i >= 0 && is_ascii_space(source_char(source, i)) {
     i -= 1
@@ -518,7 +518,7 @@ fn normalize_extensible_constructor_refs(source : String) -> String {
 }
 
 ///|
-fn previous_non_space(source : String, index : Int) -> Int {
+fn previous_non_space(source : String, index : Int32) -> Int32 {
   let mut i = index
   while i >= 0 && is_ascii_space(source_char(source, i)) {
     i -= 1
@@ -527,7 +527,7 @@ fn previous_non_space(source : String, index : Int) -> Int {
 }
 
 ///|
-fn find_matching_open_paren(source : String, close_index : Int) -> Int {
+fn find_matching_open_paren(source : String, close_index : Int32) -> Int32 {
   let mut i = close_index
   let mut depth = 0
   while i >= 0 {
@@ -546,7 +546,11 @@ fn find_matching_open_paren(source : String, close_index : Int) -> Int {
 }
 
 ///|
-fn has_call_args(source : String, open_index : Int, close_index : Int) -> Bool {
+fn has_call_args(
+  source : String,
+  open_index : Int32,
+  close_index : Int32,
+) -> Bool {
   let mut i = open_index + 1
   while i < close_index {
     if !is_ascii_space(source_char(source, i)) {
@@ -558,7 +562,7 @@ fn has_call_args(source : String, open_index : Int, close_index : Int) -> Bool {
 }
 
 ///|
-fn find_reverse_pipe_rhs_end(source : String, start : Int) -> Int {
+fn find_reverse_pipe_rhs_end(source : String, start : Int32) -> Int32 {
   let mut i = start
   let mut paren_depth = 0
   let mut brace_depth = 0

@@ -111,6 +111,37 @@ fn ClosureInterpreter::method_call(
   args : @list.List[@syntax.Argument],
 ) -> RuntimeValue raise ControlFlow {
   let self_type = self_value.get_type()
+  match (self_value, method_name) {
+    (Constructor({ val: { name: "Empty", .. }, .. }), "iter")
+    | (Constructor({ val: { name: "More", .. }, .. }), "iter") => {
+      let mut current = self_value
+      let values : Array[RuntimeValue] = []
+      while current is Constructor({ val: { name: "More", fields, }, .. }) {
+        if fields.length() >= 2 {
+          values.push(fields[0].value)
+          current = fields[1].value
+        } else {
+          break
+        }
+      }
+      return Iter(values.iter())
+    }
+    (Constructor({ val: { name: "Empty", .. }, .. }), "to_array")
+    | (Constructor({ val: { name: "More", .. }, .. }), "to_array") => {
+      let mut current = self_value
+      let values : Array[RuntimeValue] = []
+      while current is Constructor({ val: { name: "More", fields, }, .. }) {
+        if fields.length() >= 2 {
+          values.push(fields[0].value)
+          current = fields[1].value
+        } else {
+          break
+        }
+      }
+      return Array(values)
+    }
+    _ => ()
+  }
 
   // 尝试embedded方法
   if self_type is (Object(name~, ..) | Name(name~, ..)) {
@@ -176,6 +207,23 @@ fn ClosureInterpreter::execute_static_method_call(
   method_name : String,
   args : @list.List[@syntax.Argument],
 ) -> RuntimeValue raise ControlFlow {
+  if type_info is Object(pkg~, name=_) {
+    if pkg.name == "moonbitlang/async/http" &&
+      self.current_pkg.deps.get(pkg.name) is None &&
+      self.main_pkg.deps.get(pkg.name) is None {
+      self.error("package moonbitlang/async/http is not imported")
+    }
+  }
+  if method_name == "abs" {
+    let value = match args {
+      More(arg, tail=_) => self.visit(arg.value)
+      _ => Unit
+    }
+    match value {
+      Int(v, ..) => return Int(if v < 0 { -v } else { v }, raw=None)
+      _ => ()
+    }
+  }
   let evaluated_args = FixedArray::from_array(
     args
     .map(arg => {

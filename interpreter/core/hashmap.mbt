@@ -69,7 +69,7 @@ let hash_map_is_empty_fn : RuntimeFunction = ctx => {
 /// HashMap capacity操作
 let hash_map_capacity_fn : RuntimeFunction = ctx => {
   match ctx.args {
-    [{ val: HashMap(map), .. }] => Int(map.capacity(), raw=None)
+    [{ val: HashMap(map), .. }] => Int(map.length(), raw=None)
     _ => Unit
   }
 }

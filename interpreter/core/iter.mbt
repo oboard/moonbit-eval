@@ -69,7 +69,7 @@ fn runtime_option_to_pair(
       {
         val: { name: "Some", fields: [{ value: Tuple([left, right]), .. }], },
         ..
-      }
+      },
     ) => Some((left, right))
     Constructor({ val: { name: "None", fields: [], }, .. }) => None
     _ => None
@@ -107,7 +107,7 @@ fn iter_result_is_end(value : RuntimeValue) -> Bool {
 let iter_new_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: Fn(func), .. }] => {
-      let iterator = Iter::new(fn() {
+      let iter_impl : Iter[RuntimeValue] = Iter(fn() -> RuntimeValue? {
         let result = ctx.context.call(func.val, ctx.pkg, []) catch {
           _ => RuntimeValue::from_option(None)
         }
@@ -116,7 +116,7 @@ let iter_new_fn : RuntimeFunction = ctx => {
           None => None
         }
       })
-      Iter(iterator)
+      Iter(iter_impl)
     }
     _ => Unit
   }
@@ -525,17 +525,19 @@ let iter_iter2_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: Iter(iter), .. }] => {
       let mut index = 0
-      let iterator = Iter2::new(fn() {
-        match iter.next() {
-          Some(value) => {
-            let key = Int(index, raw=None)
-            index += 1
-            Some((key, value))
+      let iterator = Iter2(
+        Iter(fn() {
+          match iter.next() {
+            Some(value) => {
+              let key = Int(index, raw=None)
+              index += 1
+              Some((key, value))
+            }
+            None => None
           }
-          None => None
-        }
-      })
-      Iter2(iterator.iter2())
+        }),
+      )
+      iterator
     }
     _ => Unit
   }

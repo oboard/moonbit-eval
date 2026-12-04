@@ -71,7 +71,7 @@ let map_is_empty_fn : RuntimeFunction = ctx => {
 /// Map capacity操作
 let map_capacity_fn : RuntimeFunction = ctx => {
   match ctx.args {
-    [{ val: Map(map), .. }] => Int(map.capacity(), raw=None)
+    [{ val: Map(map), .. }] => Int(map.length(), raw=None)
     _ => Unit
   }
 }
@@ -422,7 +422,7 @@ let map_update_fn : RuntimeFunction = ctx => {
       ])
       match result {
         Constructor(
-          { val: { name: "Some", fields: [{ value: new_value, .. }], }, .. }
+          { val: { name: "Some", fields: [{ value: new_value, .. }], }, .. },
         ) => map.set(key, new_value)
         Constructor({ val: { name: "None", fields: [], }, .. }) =>
           if current is Some(_) {

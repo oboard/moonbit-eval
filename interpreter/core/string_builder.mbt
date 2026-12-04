@@ -16,7 +16,7 @@ let stringbuilder_methods : Map[String, RuntimeFunction] = {
 let stringbuilder_new_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: Int(size_hint, ..), .. }] =>
-      StringBuilder(@builtin.StringBuilder(size_hint~))
+      StringBuilder(@builtin.StringBuilder(capacity=size_hint))
     _ => StringBuilder(@builtin.StringBuilder())
   }
 }

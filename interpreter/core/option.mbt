@@ -28,7 +28,7 @@ let option_to_string_fn : RuntimeFunction = ctx => {
     [
       {
         val: Constructor(
-          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. }
+          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. },
         ),
         ..
       },
@@ -47,7 +47,7 @@ let option_unwrap_fn : RuntimeFunction = ctx => {
     [
       {
         val: Constructor(
-          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. }
+          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. },
         ),
         ..
       },
@@ -66,7 +66,7 @@ let option_map_fn : RuntimeFunction = ctx => {
     [
       {
         val: Constructor(
-          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. }
+          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. },
         ),
         ..
       },
@@ -95,7 +95,7 @@ let option_map_or_fn : RuntimeFunction = ctx => {
     [
       {
         val: Constructor(
-          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. }
+          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. },
         ),
         ..
       },
@@ -124,7 +124,7 @@ let option_map_or_else_fn : RuntimeFunction = ctx => {
     [
       {
         val: Constructor(
-          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. }
+          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. },
         ),
         ..
       },
@@ -155,7 +155,7 @@ let option_unwrap_or_error_fn : RuntimeFunction = ctx => {
     [
       {
         val: Constructor(
-          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. }
+          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. },
         ),
         ..
       },
@@ -177,7 +177,7 @@ let option_iter_fn : RuntimeFunction = ctx => {
     [
       {
         val: Constructor(
-          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. }
+          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. },
         ),
         ..
       },
@@ -196,7 +196,7 @@ let option_bind_fn : RuntimeFunction = ctx => {
     [
       {
         val: Constructor(
-          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. }
+          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. },
         ),
         ..
       },
@@ -235,14 +235,14 @@ let option_flatten_fn : RuntimeFunction = ctx => {
                         fields: [{ value: inner_value, .. }],
                       },
                       ..
-                    }
+                    },
                   ),
                   ..
                 },
               ],
             },
             ..
-          }
+          },
         ),
         ..
       },
@@ -262,7 +262,7 @@ let option_flatten_fn : RuntimeFunction = ctx => {
               ],
             },
             ..
-          }
+          },
         ),
         ..
       },
@@ -314,7 +314,7 @@ let option_filter_fn : RuntimeFunction = ctx => {
     [
       {
         val: Constructor(
-          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. }
+          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. },
         ),
         ..
       },
@@ -347,7 +347,7 @@ let option_unwrap_or_fn : RuntimeFunction = ctx => {
     [
       {
         val: Constructor(
-          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. }
+          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. },
         ),
         ..
       },
@@ -372,7 +372,7 @@ let option_unwrap_or_default_fn : RuntimeFunction = ctx => {
     [
       {
         val: Constructor(
-          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. }
+          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. },
         ),
         ..
       },
@@ -393,7 +393,7 @@ let option_unwrap_or_else_fn : RuntimeFunction = ctx => {
     [
       {
         val: Constructor(
-          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. }
+          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. },
         ),
         ..
       },
@@ -416,7 +416,7 @@ let option_output_fn : RuntimeFunction = ctx => {
     [
       {
         val: Constructor(
-          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. }
+          { val: { name: "Some", fields: [{ value: inner_value, .. }], }, .. },
         ),
         ..
       },

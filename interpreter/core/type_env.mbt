@@ -2,20 +2,21 @@
 /// 运行时类型信息 - 包含包名、类型名和环境
 
 ///|
+#derive(ToJson)
 pub(all) enum RuntimeType {
   Any
   Arrow(
     args~ : @list.List[RuntimeType],
     res~ : RuntimeType,
     err~ : RuntimeErrorType,
-    is_async~ : Bool
+    is_async~ : Bool,
   )
   Tuple(@list.List[RuntimeType])
   Name(pkg~ : RuntimePackage, name~ : String, tys~ : @list.List[RuntimeType])
   Option(RuntimeType)
   Object(pkg~ : RuntimePackage, name~ : String)
   Internal
-} derive(ToJson)
+}
 
 ///|
 pub extend RuntimeType with ToJson::{to_json}
@@ -63,13 +64,14 @@ pub impl Eq for RuntimeType with fn equal(
 }
 
 ///|
+#derive(ToJson)
 pub(all) enum RuntimeErrorType {
   ErrorType(RuntimeType)
   DefaultErrorType
   NoErrorType
   Noraise
   MaybeError(RuntimeType)
-} derive(ToJson)
+}
 
 ///|
 pub extend RuntimeErrorType with ToJson::{to_json}
@@ -215,7 +217,16 @@ pub fn ClosureInterpreter::parse_type(
     Tuple(tys~, ..) => Tuple(tys.map(ty => self.parse_type(ty)))
     Name(constr_id={ id, .. }, tys~, ..) => {
       let (pkg, name) = match id {
-        Ident(name~) => (self.current_pkg, name)
+        Ident(name~) =>
+          (
+            self.current_pkg,
+            match name {
+              "Int32" => "Int"
+              "UInt32" => "UInt"
+              "Float32" => "Float"
+              _ => name
+            },
+          )
         Dot(pkg~, id~) => (self.find_pkg(pkg), id)
       }
       Name(pkg~, name~, tys=tys.map(ty => self.parse_type(ty)))
@@ -408,10 +419,11 @@ pub fn RuntimeType::any() -> RuntimeType {
 
 ///|
 /// 带类型信息的值包装器
+#derive(ToJson)
 pub struct WithType[T] {
   val : T
   ty : RuntimeType
-} derive(ToJson)
+}
 
 ///|
 pub extend WithType with ToJson::{to_json}

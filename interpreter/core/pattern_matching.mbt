@@ -208,7 +208,7 @@ pub fn ClosureInterpreter::match_case(
   fn match_array_pattern_list(
     patterns : @list.List[@syntax.ArrayPattern],
     values : Array[RuntimeValue],
-    start : Int,
+    start : Int32,
   ) -> Bool {
     let mut index = start
     for state = patterns {

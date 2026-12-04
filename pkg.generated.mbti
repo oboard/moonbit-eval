@@ -2,6 +2,7 @@
 package "oboard/eval"
 
 import {
+  "moonbitlang/core/json",
   "moonbitlang/parser/syntax",
   "oboard/eval/interpreter/core",
 }
@@ -60,23 +61,25 @@ pub fn MoonBitVM::eval(Self, String, log? : Bool) -> EvalResult
 pub fn MoonBitVM::run(Self, String, log? : Bool) -> Unit
 pub fn MoonBitVM::test_all(Self, String, log? : Bool) -> TestResult
 
+#derive(@json.ToJson)
 pub(all) struct TestFailure {
   name : String
   message : String
-} derive(ToJson)
+}
 pub fn TestFailure::output(Self, &Logger) -> Unit
-pub fn TestFailure::to_json(Self) -> Json
+pub fn TestFailure::to_json(Self) -> @json.Json
 pub fn TestFailure::to_string(Self) -> String
 pub impl Show for TestFailure
 
+#derive(@json.ToJson)
 pub(all) struct TestResult {
-  total : Int
-  passed : Int
-  failed : Int
+  total : Int32
+  passed : Int32
+  failed : Int32
   failures : Array[TestFailure]
-} derive(ToJson)
+}
 pub fn TestResult::output(Self, &Logger) -> Unit
-pub fn TestResult::to_json(Self) -> Json
+pub fn TestResult::to_json(Self) -> @json.Json
 pub fn TestResult::to_string(Self) -> String
 pub impl Show for TestResult
 
@@ -87,7 +90,7 @@ pub(open) trait ToRuntime {
   fn to_runtime(Self) -> @core.RuntimeValue
 }
 pub impl ToRuntime for Bool
-pub impl ToRuntime for Int
+pub impl ToRuntime for Int32
 pub impl ToRuntime for Double
 pub impl ToRuntime for String
 pub impl ToRuntime for @core.RuntimeValue

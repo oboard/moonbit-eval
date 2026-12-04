@@ -18,16 +18,18 @@ pub let iter2_methods : Map[String, RuntimeFunction] = {
 let iter2_new_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: Fn(func), .. }] => {
-      let iterator = Iter2::new(fn() {
-        let result = ctx.context.call(func.val, ctx.pkg, []) catch {
-          _ => RuntimeValue::from_option(None)
-        }
-        match runtime_option_to_pair(result) {
-          Some(pair) => Some(pair)
-          None => None
-        }
-      })
-      Iter2(iterator.iter2())
+      let iterator = Iter2(
+        Iter(fn() {
+          let result = ctx.context.call(func.val, ctx.pkg, []) catch {
+            _ => RuntimeValue::from_option(None)
+          }
+          match runtime_option_to_pair(result) {
+            Some(pair) => Some(pair)
+            None => None
+          }
+        }),
+      )
+      iterator
     }
     _ => Unit
   }

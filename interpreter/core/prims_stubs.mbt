@@ -78,7 +78,7 @@ let f64_to_f32_fn : RuntimeFunction = ctx => {
 ///|
 let f64_to_u32_fn : RuntimeFunction = ctx => {
   match ctx.args {
-    [{ val: Double(d), .. }] => UInt(UInt::trunc_double(d))
+    [{ val: Double(d), .. }] => UInt(d.to_uint())
     _ => Unit
   }
 }
@@ -94,7 +94,7 @@ let f64_to_u32_sat_fn : RuntimeFunction = ctx => {
 ///|
 let f64_to_u64_fn : RuntimeFunction = ctx => {
   match ctx.args {
-    [{ val: Double(d), .. }] => UInt64(UInt64::trunc_double(d))
+    [{ val: Double(d), .. }] => UInt64(d.to_uint64())
     _ => Unit
   }
 }
@@ -962,7 +962,7 @@ let string_unsafe_from_uint16_fixedarray_fn : RuntimeFunction = ctx => {
       let chars = @builtin.Array(capacity=fa.length())
       for i = 0; i < fa.length(); i = i + 1 {
         match fa[i] {
-          UInt16(u) => chars.push(Int::unsafe_to_char(u.to_int()))
+          UInt16(u) => chars.push(Int32::unsafe_to_char(u.to_int()))
           _ => chars.push('\u{0}')
         }
       }

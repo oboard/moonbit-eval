@@ -15,7 +15,7 @@ test "module" {
   // println(vm.interpreter.current_pkg.deps["int"].struct_methods["Int"])
   // println(vm.interpreter.current_pkg.deps["int"].struct_methods["Int"]["abs"])
   inspect(vm.eval("@int.abs(-1)"), content="1")
-  inspect(Int::abs(-1), content="1")
+  inspect(Int32::abs(-1), content="1")
 }
 
 ///|

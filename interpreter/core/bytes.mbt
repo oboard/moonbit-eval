@@ -94,7 +94,7 @@ let bytes_makei_fn : RuntimeFunction = ctx => {
 ///|
 let bytes_new_fn : RuntimeFunction = ctx => {
   match ctx.args {
-    [{ val: Int(len, ..), .. }] => Bytes(Bytes::new(len))
+    [{ val: Int(len, ..), .. }] => Bytes(Bytes::make(len, b'\x00'))
     _ => Unit
   }
 }
@@ -111,17 +111,14 @@ let bytes_op_equal_fn : RuntimeFunction = ctx => {
 let bytes_to_unchecked_string_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: Bytes(b), .. }] => {
-      let offset = if ctx.named("offset") is Some(Int(i, ..)) {
-        Some(i)
-      } else {
-        None
-      }
       let length = if ctx.named("length") is Some(Int(i, ..)) {
         Some(i)
       } else {
         None
       }
-      String(b.to_unchecked_string(offset?, length?))
+      let offset = if ctx.named("offset") is Some(Int(i, ..)) { i } else { 0 }
+      let len = if length is Some(i) { i } else { b.length() - offset }
+      String(b.to_unchecked_string(offset~, len~))
     }
     _ => Unit
   }
@@ -199,13 +196,15 @@ let bytes_iter2_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: Bytes(b), .. }] => {
       let it = b.iter2()
-      let iterator = Iter2::new(fn() {
-        match it.next() {
-          Some((i, v)) => Some((Int(i, raw=None), Byte(v)))
-          None => None
-        }
-      })
-      Iter2(iterator.iter2())
+      let iterator = Iter2(
+        Iter(fn() {
+          match it.next() {
+            Some((i, v)) => Some((Int(i, raw=None), Byte(v)))
+            None => None
+          }
+        }),
+      )
+      iterator
     }
     _ => Unit
   }
@@ -336,7 +335,7 @@ let bytes_chop_prefix_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: Bytes(b), .. }, { val: Bytes(p), .. }] =>
       RuntimeValue::from_option(
-        b.chop_prefix(p[:]).map(v => Bytes(v.to_owned())),
+        b.strip_prefix(p[:]).map(v => Bytes(v.to_owned())),
       )
     _ => RuntimeValue::from_option(None)
   }
@@ -347,7 +346,7 @@ let bytes_chop_suffix_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: Bytes(b), .. }, { val: Bytes(p), .. }] =>
       RuntimeValue::from_option(
-        b.chop_suffix(p[:]).map(v => Bytes(v.to_owned())),
+        b.strip_suffix(p[:]).map(v => Bytes(v.to_owned())),
       )
     _ => RuntimeValue::from_option(None)
   }

@@ -1,9 +1,11 @@
 ///|
+#export_name("value_to_json")
 pub fn value_to_json(value : RuntimeValue) -> String {
   value.to_json().stringify()
 }
 
 ///|
+#export_name("value_to_string")
 pub fn value_to_string(value : RuntimeValue) -> String {
   value.to_string()
 }
@@ -19,7 +21,7 @@ pub impl ToRuntime for RuntimeValue with fn to_runtime(self) {
 }
 
 ///|
-pub impl ToRuntime for Int with fn to_runtime(value) {
+pub impl ToRuntime for Int32 with fn to_runtime(value) {
   Int(value, raw=None)
 }
 
@@ -40,13 +42,14 @@ pub impl ToRuntime for Double with fn to_runtime(value) {
 
 ///|
 pub fn MoonBitVM::create(
-  log? : Bool = false,
-  modules? : Array[RuntimeModule] = [],
+  log~ : Bool = false,
+  modules~ : Array[RuntimeModule] = [],
 ) -> MoonBitVM {
   MoonBitVM(log~, modules~)
 }
 
 ///|
+#export_name("eval_result_to_string")
 pub fn eval_result_to_string(result : EvalResult) -> String {
   match result {
     Success(value, _) => value.to_string()
@@ -55,11 +58,13 @@ pub fn eval_result_to_string(result : EvalResult) -> String {
 }
 
 ///|
+#export_name("test_result_to_string")
 pub fn test_result_to_string(result : TestResult) -> String {
   result.to_string()
 }
 
 ///|
+#export_name("code_to_ast")
 pub fn code_to_ast(code : String) -> String {
   match @core.parse_eval_code(code) {
     Ok(EvalExpr(expr)) => @json.to_json(expr).stringify()
@@ -69,6 +74,7 @@ pub fn code_to_ast(code : String) -> String {
 }
 
 ///|
+#export_name("add_extern_fn")
 pub fn add_extern_fn(
   vm : MoonBitVM,
   name : String,
@@ -78,6 +84,7 @@ pub fn add_extern_fn(
 }
 
 ///|
+#export_name("add_embedded_fn")
 pub fn add_embedded_fn(
   vm : MoonBitVM,
   name : String,
@@ -87,6 +94,7 @@ pub fn add_embedded_fn(
 }
 
 ///|
+#export_name("add_embedded_method")
 pub fn add_embedded_method(
   vm : MoonBitVM,
   name : String,

@@ -457,18 +457,18 @@ let string_view_fn : RuntimeFunction = ctx => {
       { val: Int(start_offset, ..), kind: Labelled("start_offset"), },
       { val: Int(end_offset, ..), kind: Labelled("end_offset"), },
       ..,
-    ] => StringView(s.view(start_offset~, end_offset~))
+    ] => StringView(s.clamped_view(start=start_offset, end=end_offset))
     [
       { val: String(s), .. },
       { val: Int(start_offset, ..), kind: Labelled("start_offset"), },
       ..,
-    ] => StringView(s.view(start_offset~))
+    ] => StringView(s.clamped_view(start=start_offset))
     [
       { val: String(s), .. },
       { val: Int(end_offset, ..), kind: Labelled("end_offset"), },
       ..,
-    ] => StringView(s.view(end_offset~))
-    [{ val: String(s), .. }] => StringView(s.view())
+    ] => StringView(s.clamped_view(end=end_offset))
+    [{ val: String(s), .. }] => StringView(s.clamped_view())
     _ => StringView("")
   }
 }
@@ -567,13 +567,15 @@ let string_iter2_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: String(s), .. }] => {
       let it = s.iter2()
-      let iterator = Iter2::new(fn() {
-        match it.next() {
-          Some((i, ch)) => Some((Int(i, raw=None), Char(ch)))
-          None => None
-        }
-      })
-      Iter2(iterator.iter2())
+      let iterator = Iter2(
+        Iter(fn() {
+          match it.next() {
+            Some((i, ch)) => Some((Int(i, raw=None), Char(ch)))
+            None => None
+          }
+        }),
+      )
+      iterator
     }
     _ => Unit
   }
@@ -716,14 +718,14 @@ let string_sub_fn : RuntimeFunction = ctx => string_substring_fn(ctx)
 ///|
 let string_substring_fn : RuntimeFunction = ctx => {
   match ctx.args {
-    [{ val: String(s), .. }] => String(s.view().to_owned())
+    [{ val: String(s), .. }] => String(s.clamped_view().to_owned())
     [{ val: String(s), .. }, { val: Int(start, ..), .. }] =>
-      String(s.view(start_offset=start).to_owned())
+      String(s.clamped_view(start~).to_owned())
     [
       { val: String(s), .. },
       { val: Int(start, ..), .. },
       { val: Int(end_, ..), .. },
-    ] => String(s.view(start_offset=start, end_offset=end_).to_owned())
+    ] => String(s.clamped_view(start~, end=end_).to_owned())
     _ => String("")
   }
 }
@@ -731,14 +733,14 @@ let string_substring_fn : RuntimeFunction = ctx => {
 ///|
 let string_unsafe_substring_fn : RuntimeFunction = ctx => {
   match ctx.args {
-    [{ val: String(s), .. }] => String(s.view().to_owned())
+    [{ val: String(s), .. }] => String(s.clamped_view().to_owned())
     [{ val: String(s), .. }, { val: Int(start, ..), .. }] =>
-      String(s.view(start_offset=start).to_owned())
+      String(s.clamped_view(start~).to_owned())
     [
       { val: String(s), .. },
       { val: Int(start, ..), .. },
       { val: Int(end_, ..), .. },
-    ] => String(s.view(start_offset=start, end_offset=end_).to_owned())
+    ] => String(s.clamped_view(start~, end=end_).to_owned())
     _ => String("")
   }
 }

@@ -40,9 +40,9 @@ test "trait" {
     result
     is Success(
       Array(
-        [Int(0, ..), Int(1, ..), Int(1, ..), Int(2, ..), Int(6, ..), Int(7, ..)]
+        [Int(0, ..), Int(1, ..), Int(1, ..), Int(2, ..), Int(6, ..), Int(7, ..)],
       ),
-      _
+      _,
     ),
   )
 }
@@ -71,9 +71,9 @@ test "first class json" {
         {
           val: { name: "Some", fields: [{ value: String("Alice"), .. }, ..], },
           ..
-        }
+        },
       ),
-      _
+      _,
     ),
   )
 }

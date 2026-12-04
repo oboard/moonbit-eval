@@ -10,6 +10,7 @@ pub(all) struct RuntimeModule {
 
 ///|
 /// 包元数据
+#derive(Debug, ToJson, FromJson)
 pub(all) struct ModuleInfo {
   name : String
   version : String?
@@ -20,7 +21,7 @@ pub(all) struct ModuleInfo {
   keywords : Array[String]?
   description : String?
   source : String?
-} derive(Debug, ToJson, FromJson)
+}
 
 ///|
 pub extend ModuleInfo with @moonbitlang/core/debug.Debug::{to_repr}
@@ -57,6 +58,7 @@ impl ToJson for TypeDecl with fn to_json(self) {
 }
 
 ///|
+#derive(ToJson)
 pub(all) struct RuntimePackage {
   name : String
   traits : Map[String, TraitDecl]
@@ -82,7 +84,7 @@ pub(all) struct RuntimePackage {
   deps : Map[String, RuntimePackage]
   files : Map[String, String]
   mut loaded : Bool
-} derive(ToJson)
+}
 
 ///|
 pub extend RuntimePackage with ToJson::{to_json}

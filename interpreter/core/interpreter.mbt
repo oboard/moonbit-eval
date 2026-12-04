@@ -102,7 +102,7 @@ pub fn ClosureInterpreter::load_module(
 pub fn ClosureInterpreter::load_package(
   self : ClosureInterpreter,
   pkg : RuntimePackage,
-  target? : String = "wasm",
+  target~ : String = "wasm",
 ) -> Unit {
   if pkg.loaded {
     return
@@ -439,7 +439,7 @@ pub fn ClosureInterpreter::top_visit(
           // 保持原始的返回类型，不在这里进行推导
           let inferred_return_type = fun_decl.return_type
           let func = @syntax.Func::{
-            parameters: fun_decl.decl_params.unwrap_or(@list.new()),
+            parameters: fun_decl.decl_params.unwrap_or(List([])),
             params_loc: loc,
             body: expr,
             return_type: inferred_return_type,
@@ -479,8 +479,8 @@ pub fn ClosureInterpreter::top_visit(
                 parsed: Some(
                   Apply(
                     { name: "alias", .. },
-                    More(Expr(Ident({ name: alias_name, .. })), ..)
-                  )
+                    More(Expr(Ident({ name: alias_name, .. })), ..),
+                  ),
                 ),
                 ..
               } =>
@@ -507,8 +507,8 @@ pub fn ClosureInterpreter::top_visit(
                       parsed: Some(
                         Apply(
                           { name: "alias", .. },
-                          More(Expr(Ident({ name: alias_name, .. })), ..)
-                        )
+                          More(Expr(Ident({ name: alias_name, .. })), ..),
+                        ),
                       ),
                       ..
                     } => self.current_pkg.fn_aliases.set(alias_name, func_value)
@@ -831,7 +831,7 @@ pub fn ClosureInterpreter::visit(
         Ident(id={ name, .. }, ..) => {
           let pipe_args = @list.cons(
             @syntax.Argument::{ value: lhs, kind: Positional, },
-            @list.new(),
+            List([]),
           )
           self.call_by_name(name, pipe_args)
         }
@@ -987,7 +987,7 @@ pub fn ClosureInterpreter::visit(
     Unit(_) => Unit
 
     // 处理 ForEach 表达式 (for i in expr)
-    ForEach(binders~, expr~, init~, continue_block~, body~, else_block~, ..) => {
+    ForEach(patterns~, expr~, init~, continue_block~, body~, else_block~, ..) => {
       let iterable_value = self.visit(expr)
 
       // 检查是否为范围表达式，否则使用默认迭代器
@@ -1038,7 +1038,7 @@ pub fn ClosureInterpreter::visit(
           }
         _ => None
       }
-      let binder_count = binders.length()
+      let binder_count = patterns.length()
       // 如果不是范围表达式，使用默认迭代器逻辑
       let final_iterator = match range_iterator {
         Some(iter) => iter
@@ -1048,18 +1048,14 @@ pub fn ClosureInterpreter::visit(
             _ =>
               // 如果有多个绑定变量，使用 iter2()，否则使用 iter()
               if binder_count > 1 {
-                let iter2 = self.method_call(
-                  iterable_value,
-                  "iter2",
-                  @list.new(),
-                )
+                let iter2 = self.method_call(iterable_value, "iter2", List([]))
                 if iter2 is Iter2(_) {
                   iter2
                 } else {
                   self.error("iter2 method not found")
                 }
               } else {
-                let iter = self.method_call(iterable_value, "iter", @list.new())
+                let iter = self.method_call(iterable_value, "iter", List([]))
                 if iter is Iter(_) {
                   iter
                 } else {
@@ -1111,8 +1107,8 @@ pub fn ClosureInterpreter::visit(
             self.push_scope(ControlFlow("foreach"))
             defer self.pop_scope()
             // 绑定循环变量
-            match binders {
-              More(Some(binder), tail=Empty) =>
+            match patterns {
+              More(@syntax.Pattern::Var(binder), tail=Empty) =>
                 // 单个绑定变量：直接绑定值
                 self.current_pkg.env.set(binder.name, value)
               _ => ()
@@ -1139,8 +1135,11 @@ pub fn ClosureInterpreter::visit(
             self.push_scope(ControlFlow("foreach"))
             defer self.pop_scope()
             // 绑定循环变量
-            match binders {
-              More(Some(binder1), tail=More(Some(binder2), ..)) => {
+            match patterns {
+              More(
+                @syntax.Pattern::Var(binder1),
+                tail=More(@syntax.Pattern::Var(binder2), ..),
+              ) => {
                 self.current_pkg.env.set(binder1.name, first)
                 self.current_pkg.env.set(binder2.name, second)
               }

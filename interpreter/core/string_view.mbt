@@ -385,7 +385,7 @@ let string_view_to_bytes : RuntimeFunction = ctx => {
 ///|
 let string_view_to_json : RuntimeFunction = ctx => {
   match ctx.args {
-    [{ val: StringView(s), .. }] => Json(s.to_json())
+    [{ val: StringView(s), .. }] => Json(@json.ToJson::to_json(s))
     _ => String("\"\"")
   }
 }
@@ -538,11 +538,11 @@ let string_view_from_array_fn : RuntimeFunction = ctx => {
       let chars = values
         .to_owned()
         .map(v => if v is Char(c) { c } else { panic() })
-      StringView(String::from_array(chars[:]).view())
+      StringView(String::from_array(chars[:]).clamped_view())
     }
     [{ val: Array(values), .. }] => {
       let chars = values.map(v => if v is Char(c) { c } else { panic() })
-      StringView(String::from_array(chars[:]).view())
+      StringView(String::from_array(chars[:]).clamped_view())
     }
     _ => StringView("")
   }
@@ -553,7 +553,7 @@ let string_view_from_iter_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: Iter(iter), .. }] =>
       StringView(
-        String::from_iter(iter.map(v => if v is Char(c) { c } else { panic() })).view(),
+        String::from_iter(iter.map(v => if v is Char(c) { c } else { panic() })).clamped_view(),
       )
     _ => StringView("")
   }
@@ -594,15 +594,17 @@ let string_view_iter2_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: StringView(s), .. }] => {
       let iter2 = s.iter2()
-      let converted = Iter2::new(fn() {
-        match iter2.next() {
-          Some((index, ch)) => Some((Int(index, raw=None), Char(ch)))
-          None => None
-        }
-      })
-      Iter2(converted)
+      let converted = Iter2(
+        Iter(fn() {
+          match iter2.next() {
+            Some((index, ch)) => Some((Int(index, raw=None), Char(ch)))
+            None => None
+          }
+        }),
+      )
+      converted
     }
-    _ => Iter2(Iter2::new(fn() { None }))
+    _ => Iter2(Iter(fn() { None }))
   }
 }
 
@@ -619,7 +621,7 @@ let string_view_lexical_compare_fn : RuntimeFunction = ctx => {
 let string_view_make_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: Int(length, ..), .. }, { val: Char(value), .. }] =>
-      StringView(String::make(length, value).view())
+      StringView(String::make(length, value).clamped_view())
     _ => StringView("")
   }
 }
@@ -736,25 +738,25 @@ let string_view_view_fn : RuntimeFunction = ctx => {
       { val: Int(start_offset, ..), kind: Labelled("start_offset"), },
       { val: Int(end_offset, ..), kind: Labelled("end_offset"), },
       ..,
-    ] => StringView(s.view(start_offset~, end_offset~))
+    ] => StringView(s.clamped_view(start=start_offset, end=end_offset))
     [
       { val: StringView(s), .. },
       { val: Int(start_offset, ..), kind: Labelled("start_offset"), },
       ..,
-    ] => StringView(s.view(start_offset~))
+    ] => StringView(s.clamped_view(start=start_offset))
     [
       { val: StringView(s), .. },
       { val: Int(end_offset, ..), kind: Labelled("end_offset"), },
       ..,
-    ] => StringView(s.view(end_offset~))
-    [{ val: StringView(s), .. }] => StringView(s.view())
+    ] => StringView(s.clamped_view(end=end_offset))
+    [{ val: StringView(s), .. }] => StringView(s.clamped_view())
     [
       { val: StringView(s), .. },
       { val: Int(start_offset, ..), .. },
       { val: Int(end_offset, ..), .. },
-    ] => StringView(s.view(start_offset~, end_offset~))
+    ] => StringView(s.clamped_view(start=start_offset, end=end_offset))
     [{ val: StringView(s), .. }, { val: Int(start_offset, ..), .. }] =>
-      StringView(s.view(start_offset~))
+      StringView(s.clamped_view(start=start_offset))
     _ => StringView("")
   }
 }

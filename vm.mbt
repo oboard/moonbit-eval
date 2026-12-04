@@ -24,10 +24,10 @@ pub(all) struct CompiledCode {
 }
 
 ///|
-let parse_cache_capacity : Int = 256
+let parse_cache_capacity : Int32 = 256
 
 ///|
-let max_cached_source_length : Int = 64 * 1024
+let max_cached_source_length : Int32 = 64 * 1024
 
 ///|
 priv enum CachedEvalCode {
@@ -181,7 +181,7 @@ fn compiled_arg_error(
 pub fn MoonBitVM::compile(
   self : MoonBitVM,
   code : String,
-  params? : Array[String] = [],
+  params~ : Array[String] = [],
 ) -> CompiledCode {
   let import_result = self.cached_package_imports(code)
   {
@@ -195,7 +195,7 @@ pub fn MoonBitVM::compile(
 pub fn CompiledCode::run(
   self : CompiledCode,
   vm : MoonBitVM,
-  args? : Array[&ToRuntime] = [],
+  args~ : Array[&ToRuntime] = [],
   log? : Bool,
 ) -> EvalResult {
   let should_log = log.unwrap_or(vm.log)
@@ -274,7 +274,7 @@ pub fn CompiledCode::run(
 pub fn compile(
   vm : MoonBitVM,
   code : String,
-  params? : Array[String] = [],
+  params~ : Array[String] = [],
 ) -> CompiledCode {
   vm.compile(code, params~)
 }
@@ -283,28 +283,30 @@ pub fn compile(
 pub fn run_compiled(
   vm : MoonBitVM,
   compiled : CompiledCode,
-  args? : Array[&ToRuntime] = [],
+  args~ : Array[&ToRuntime] = [],
   log? : Bool,
 ) -> EvalResult {
   compiled.run(vm, args~, log?)
 }
 
 ///|
+#derive(ToJson)
 pub(all) struct TestFailure {
   name : String
   message : String
-} derive(ToJson)
+}
 
 ///|
 pub extend TestFailure with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 pub(all) struct TestResult {
-  total : Int
-  passed : Int
-  failed : Int
+  total : Int32
+  passed : Int32
+  failed : Int32
   failures : Array[TestFailure]
-} derive(ToJson)
+}
 
 ///|
 pub extend TestResult with ToJson::{to_json}
@@ -379,8 +381,8 @@ fn fail_assertion(
 ///|
 #alias(new)
 pub fn MoonBitVM::MoonBitVM(
-  log? : Bool = false,
-  modules? : Array[RuntimeModule] = [],
+  log~ : Bool = false,
+  modules~ : Array[RuntimeModule] = [],
 ) -> MoonBitVM {
   let interpreter = ClosureInterpreter::new()
   for mod in modules {
@@ -440,6 +442,7 @@ pub fn expr_to_string(expr : @syntax.Expr) -> String {
         Double(str) => str
         String(str) => str
         Regex(str) => str
+        BytesRegex(str) => str
         BigInt(str) => str
       }
     Unit(..) => "()"
@@ -449,7 +452,13 @@ pub fn expr_to_string(expr : @syntax.Expr) -> String {
         match ty {
           Name(constr_id~, ..) =>
             match constr_id.id {
-              Ident(name~) => name
+              Ident(name~) =>
+                match name {
+                  "Int32" => "Int"
+                  "UInt32" => "UInt"
+                  "Float32" => "Float"
+                  _ => name
+                }
               _ => "Any"
             }
           _ => "Any"

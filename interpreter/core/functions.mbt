@@ -109,11 +109,11 @@ pub fn ClosureInterpreter::bind_function_parameters(
         Optional(binder={ name, .. }, default~, ..) => {
           let runtime_value = self.visit(default)
           env.set(name, runtime_value)
-          self.bind_function_parameters(rest_params, @list.new())
+          self.bind_function_parameters(rest_params, List([]))
         }
         // 问号可选参数没有对应实参时，不绑定任何值
         QuestionOptional(..) =>
-          self.bind_function_parameters(rest_params, @list.new())
+          self.bind_function_parameters(rest_params, List([]))
         _ => ()
       }
     (Empty, Empty) => ()
@@ -187,10 +187,10 @@ fn ClosureInterpreter::bind_runtime_parameters(
           Optional(binder={ name, .. }, default~, ..) => {
             let default_value = self.visit(default)
             self.current_pkg.env.set(name, default_value)
-            continue (rest_params, @list.new())
+            continue (rest_params, List([]))
           }
           // 问号可选参数没有对应实参时，不绑定任何值
-          QuestionOptional(..) => continue (rest_params, @list.new())
+          QuestionOptional(..) => continue (rest_params, List([]))
           _ => break
         }
       (Empty, Empty) => break

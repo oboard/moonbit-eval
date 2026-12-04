@@ -55,8 +55,8 @@ pub let array_view_methods : Map[String, RuntimeFunction] = {
 fn RuntimeFunctionContext::int_arg(
   self : RuntimeFunctionContext,
   name : String,
-  index : Int,
-) -> Int? {
+  index : Int32,
+) -> Int32? {
   match self.named(name) {
     Some(Int(i, ..)) => Some(i)
     _ =>
@@ -90,13 +90,13 @@ fn runtime_byte_view_to_value(view : ArrayView[Byte]) -> RuntimeValue {
 }
 
 ///|
-fn array_view_extend_sign(value : UInt, len : Int) -> Int {
+fn array_view_extend_sign(value : UInt32, len : Int32) -> Int32 {
   let b = 32 - len
   value.reinterpret_as_int() << b >> b
 }
 
 ///|
-fn array_view_extend_sign64(value : UInt64, len : Int) -> Int64 {
+fn array_view_extend_sign64(value : UInt64, len : Int32) -> Int64 {
   let b = 64 - len
   value.reinterpret_as_int64() << b >> b
 }
@@ -104,9 +104,9 @@ fn array_view_extend_sign64(value : UInt64, len : Int) -> Int64 {
 ///|
 fn array_view_byte_view_extract_bit(
   bs : ArrayView[Byte],
-  offset : Int,
-  _len : Int,
-) -> UInt {
+  offset : Int32,
+  _len : Int32,
+) -> UInt32 {
   let byte_index = offset >> 3
   let bit_shift = 7 - (offset & 7)
   let byte_val = bs.unsafe_get(byte_index).to_uint()
@@ -116,9 +116,9 @@ fn array_view_byte_view_extract_bit(
 ///|
 fn array_view_byte_view_extract_bit_signed(
   bs : ArrayView[Byte],
-  offset : Int,
-  len : Int,
-) -> Int {
+  offset : Int32,
+  len : Int32,
+) -> Int32 {
   let unsigned = array_view_byte_view_extract_bit(bs, offset, len)
   array_view_extend_sign(unsigned, len)
 }
@@ -126,9 +126,9 @@ fn array_view_byte_view_extract_bit_signed(
 ///|
 fn array_view_byte_view_extract_byte(
   bs : ArrayView[Byte],
-  offset : Int,
-  len : Int,
-) -> UInt {
+  offset : Int32,
+  len : Int32,
+) -> UInt32 {
   let byte_index = offset >> 3
   if (offset & 7) == 0 {
     let byte = bs.unsafe_get(byte_index)
@@ -152,9 +152,9 @@ fn array_view_byte_view_extract_byte(
 ///|
 fn array_view_byte_view_extract_byte_signed(
   bs : ArrayView[Byte],
-  offset : Int,
-  len : Int,
-) -> Int {
+  offset : Int32,
+  len : Int32,
+) -> Int32 {
   array_view_extend_sign(
     array_view_byte_view_extract_byte(bs, offset, len),
     len,
@@ -164,9 +164,9 @@ fn array_view_byte_view_extract_byte_signed(
 ///|
 fn array_view_byte_view_extract_uint_le(
   bs : ArrayView[Byte],
-  offset : Int,
-  len : Int,
-) -> UInt {
+  offset : Int32,
+  len : Int32,
+) -> UInt32 {
   let bytes_needed = (len + 7) / 8
   let b0 = array_view_byte_view_extract_byte(bs, offset, 8)
   match bytes_needed {
@@ -192,9 +192,9 @@ fn array_view_byte_view_extract_uint_le(
 ///|
 fn array_view_byte_view_extract_uint_be(
   bs : ArrayView[Byte],
-  offset : Int,
-  len : Int,
-) -> UInt {
+  offset : Int32,
+  len : Int32,
+) -> UInt32 {
   let bytes_needed = (len + 7) / 8
   let b0 = array_view_byte_view_extract_byte(bs, offset, 8)
   match bytes_needed {
@@ -226,8 +226,8 @@ fn array_view_byte_view_extract_uint_be(
 ///|
 fn array_view_byte_view_extract_uint64_le(
   bs : ArrayView[Byte],
-  offset : Int,
-  len : Int,
+  offset : Int32,
+  len : Int32,
 ) -> UInt64 {
   let bytes_needed = (len + 7) / 8
   let b0 = array_view_byte_view_extract_byte(bs, offset, 8).to_uint64()
@@ -277,8 +277,8 @@ fn array_view_byte_view_extract_uint64_le(
 ///|
 fn array_view_byte_view_extract_uint64_be(
   bs : ArrayView[Byte],
-  offset : Int,
-  len : Int,
+  offset : Int32,
+  len : Int32,
 ) -> UInt64 {
   let bytes_needed = (len + 7) / 8
   let b0 = array_view_byte_view_extract_byte(bs, offset, 8).to_uint64()
@@ -345,8 +345,8 @@ fn array_view_byte_view_extract_uint64_be(
 ///|
 fn array_view_byte_view_extract_bytesview(
   bs : ArrayView[Byte],
-  offset : Int,
-  len : Int,
+  offset : Int32,
+  len : Int32,
 ) -> ArrayView[Byte] {
   let start = offset >> 3
   let end = start + (len >> 3)
@@ -382,10 +382,10 @@ let array_view_at_fn : RuntimeFunction = ctx => {
 fn[T] ArrayView::buf(self : ArrayView[T]) -> UninitializedArray[T] = "%arrayview.buf"
 
 ///|
-fn[T] ArrayView::start(self : ArrayView[T]) -> Int = "%arrayview.start"
+fn[T] ArrayView::start(self : ArrayView[T]) -> Int32 = "%arrayview.start"
 
 ///|
-fn[T] ArrayView::len(self : ArrayView[T]) -> Int = "%arrayview.len"
+fn[T] ArrayView::len(self : ArrayView[T]) -> Int32 = "%arrayview.len"
 
 ///|
 /// ArrayView start 方法 - 返回起始索引
@@ -491,7 +491,7 @@ let array_view_contains_fn : RuntimeFunction = ctx => {
 let array_view_starts_with_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: ArrayView(arr), .. }, { val: ArrayView(prefix), .. }] =>
-      Bool(arr.starts_with(prefix))
+      Bool(arr.has_prefix(prefix))
     _ => Bool(false)
   }
 }
@@ -500,7 +500,7 @@ let array_view_starts_with_fn : RuntimeFunction = ctx => {
 let array_view_ends_with_fn : RuntimeFunction = ctx => {
   match ctx.args {
     [{ val: ArrayView(arr), .. }, { val: ArrayView(suffix), .. }] =>
-      Bool(arr.ends_with(suffix))
+      Bool(arr.has_suffix(suffix))
     _ => Bool(false)
   }
 }
@@ -659,15 +659,16 @@ let array_view_iter2_fn : RuntimeFunction = ctx => {
     [{ val: ArrayView(self), .. }] => {
       let len = self.length()
       let mut index = 0
-      let iterator = Iter2::new(fn() {
-        guard index < len else { None }
-        let key = Int(index, raw=None)
-        let value = self[index]
-        index += 1
-        Some((key, value))
-      })
-      let iter2_impl = iterator.iter2()
-      Iter2(iter2_impl)
+      let iterator = Iter2(
+        Iter(fn() {
+          guard index < len else { None }
+          let key = Int(index, raw=None)
+          let value = self[index]
+          index += 1
+          Some((key, value))
+        }),
+      )
+      iterator
     }
     _ => Unit
   }

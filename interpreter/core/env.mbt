@@ -1,10 +1,11 @@
 ///|
+#derive(ToJson)
 pub(all) struct RuntimeEnvironment {
   values : Map[String, RuntimeValue]
   // 跟踪哪些变量是可变的
   mutable_vars : Map[String, Bool]
   parent : RuntimeEnvironment?
-} derive(ToJson)
+}
 
 ///|
 pub extend RuntimeEnvironment with ToJson::{to_json}
@@ -76,10 +77,10 @@ pub fn ClosureInterpreter::top_func_def_to_closure(
       fun_decl~,
       decl_body=DeclBody(expr=body),
       where_clause=_,
-      loc~
+      loc~,
     ) {
     let func = @syntax.Func::{
-      parameters: fun_decl.decl_params.unwrap_or(@list.new()),
+      parameters: fun_decl.decl_params.unwrap_or(List([])),
       params_loc: loc,
       body,
       return_type: fun_decl.return_type,
@@ -97,10 +98,10 @@ pub fn ClosureInterpreter::top_func_def_to_closure(
           More(
             Positional(
               binder={ name: "self", .. },
-              ty=Some(Name(constr_id={ id: Ident(name~), .. }, ..))
+              ty=Some(Name(constr_id={ id: Ident(name~), .. }, ..)),
             ),
             ..
-          )
+          ),
         ),
         ..
       } => Some(name)
