@@ -1,6 +1,6 @@
 name = "oboard/eval"
 
-version = "1.0.0"
+version = "0.1.20261204"
 
 import {
   "moonbitlang/parser@0.4.10",
